@@ -1,19 +1,25 @@
 const letterHeight = 76;
 const letterPath = "assets/";
-const EXPORT_SIZE = 4000;
 const SAVE_FOLDER = "Mindustry Logo";
+const MIN_SIZE = 500;
+const MAX_SIZE = 12000;
+const STRIP_HEIGHT = 512;
 
-const canvas        = document.getElementById("outputCanvas");
-const ctx           = canvas.getContext("2d");
-const generateBtn   = document.getElementById("generateBtn");
-const downloadBtn   = document.getElementById("downloadBtn");
-const tintBtn       = document.getElementById("tintBtn");
-const textInput     = document.getElementById("textInput");
-const alignSelect   = document.getElementById("alignSelect");
-const colorInput    = document.getElementById("colorInput");
-const colorInputNum = document.getElementById("colorInputNum");
-const colorInputSym = document.getElementById("colorInputSym");
+const canvas         = document.getElementById("outputCanvas");
+const ctx            = canvas.getContext("2d");
+const generateBtn    = document.getElementById("generateBtn");
+const downloadBtn    = document.getElementById("downloadBtn");
+const tintBtn        = document.getElementById("tintBtn");
+const textInput      = document.getElementById("textInput");
+const alignSelect    = document.getElementById("alignSelect");
+const qualitySelect  = document.getElementById("qualitySelect");
+const customSize     = document.getElementById("customSize");
+const colorInput     = document.getElementById("colorInput");
+const colorInputNum  = document.getElementById("colorInputNum");
+const colorInputSym  = document.getElementById("colorInputSym");
 const loadingOverlay = document.getElementById("loadingOverlay");
+const loadingText    = document.getElementById("loadingText");
+const progressText   = document.getElementById("progressText");
 
 let useTint = false;
 
@@ -23,8 +29,21 @@ const drawCanvas = document.createElement("canvas");
 const drawCtx    = drawCanvas.getContext("2d");
 
 /* ========== مساعدات ========== */
+const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+
 function isNative() {
     return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+}
+
+function setBusy(on, text = "Loading...") {
+    loadingText.textContent = text;
+    progressText.textContent = "";
+    loadingOverlay.classList.toggle("show", on);
+    canvas.classList.toggle("saving", on);
+}
+
+function setProgress(t) {
+    progressText.textContent = t;
 }
 
 function blobToBase64(blob) {
@@ -37,28 +56,13 @@ function blobToBase64(blob) {
 }
 
 function canvasToBlob(c) {
-    return new Promise((resolve) => c.toBlob(resolve, "image/png"));
-}
-
-function setBusy(on) {
-    loadingOverlay.classList.toggle("show", on);
-    canvas.classList.toggle("saving", on);
-}
-
-// صورة مربعة 4000×4000 والنص في النص
-function makeExportCanvas(size) {
-    const out = document.createElement("canvas");
-    out.width = size;
-    out.height = size;
-    const o = out.getContext("2d");
-    o.fillStyle = "#1e1e1e";
-    o.fillRect(0, 0, size, size);
-    const scale = Math.min((size * 0.9) / canvas.width, (size * 0.9) / canvas.height);
-    const w = canvas.width * scale;
-    const h = canvas.height * scale;
-    o.imageSmoothingEnabled = false;
-    o.drawImage(canvas, (size - w) / 2, (size - h) / 2, w, h);
-    return out;
+    return new Promise((resolve) => {
+        try {
+            c.toBlob(resolve, "image/png");
+        } catch (e) {
+            resolve(null);
+        }
+    });
 }
 
 function downloadBlob(blob, fileName) {
@@ -72,41 +76,81 @@ function downloadBlob(blob, fileName) {
     setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
-// داخل التطبيق: نحفظ الصورة PNG في فولدر Mindustry Logo
-async function saveImage(blob) {
-    const fileName = `mindustry_text_${Date.now()}.png`;
+/* ========== الجودة ========== */
+qualitySelect.addEventListener("change", () => {
+    customSize.style.display = qualitySelect.value === "custom" ? "inline-block" : "none";
+});
 
-    if (isNative()) {
-        const { Filesystem } = window.Capacitor.Plugins;
-        const data = await blobToBase64(blob);
-        const saved = await Filesystem.writeFile({
-            path: `${SAVE_FOLDER}/${fileName}`,
-            data: data,
-            directory: "DOCUMENTS",
-            recursive: true
-        });
-        alert("تم الحفظ في:\n" + saved.uri);
-    } else {
-        downloadBlob(blob, fileName);
+function getExportSize() {
+    if (qualitySelect.value === "custom") {
+        let v = parseInt(customSize.value, 10);
+        if (isNaN(v)) v = 4000;
+        return Math.min(MAX_SIZE, Math.max(MIN_SIZE, v));
     }
+    return parseInt(qualitySelect.value, 10);
 }
 
-/* ========== التوليد ========== */
-generateBtn.addEventListener("click", async () => {
+/* ========== الرندر بالقطع ========== */
+async function renderExport(size) {
+    const out = document.createElement("canvas");
+    out.width = size;
+    out.height = size;
+    const o = out.getContext("2d");
+    o.fillStyle = "#1e1e1e";
+    o.fillRect(0, 0, size, size);
 
+    const fit   = size * 0.9;
+    const scale = Math.min(fit / canvas.width, fit / canvas.height);
+    const w  = canvas.width * scale;
+    const h  = canvas.height * scale;
+    const ox = (size - w) / 2;
+    const oy = (size - h) / 2;
+
+    // تكبير: بلا تنعيم (الحروف تبقى حادة). تصغير: تنعيم عالي
+    o.imageSmoothingEnabled = scale < 1;
+    o.imageSmoothingQuality = "high";
+
+    const strips = Math.ceil(h / STRIP_HEIGHT);
+    for (let i = 0; i < strips; i++) {
+        const dyPx = i * STRIP_HEIGHT;
+        const dhPx = Math.min(STRIP_HEIGHT, h - dyPx);
+
+        o.drawImage(
+            canvas,
+            0, dyPx / scale, canvas.width, dhPx / scale,
+            ox, oy + dyPx, w, dhPx
+        );
+
+        setProgress(`Rendering ${Math.round(((i + 1) / strips) * 100)}%`);
+        await nextFrame();
+    }
+    return out;
+}
+
+/* ========== التوليد (المعاينة) ========== */
+generateBtn.addEventListener("click", async () => {
     const text = textInput.value;
     if (!text) return;
 
+    setBusy(true, "Loading...");
+    try {
+        await generateImage(text);
+    } catch (err) {
+        alert("Failed: " + (err.message || err));
+    } finally {
+        setBusy(false);
+    }
+});
+
+async function generateImage(text) {
     const lines    = text.split("\n");
     const allLines = [];
     let maxWidth   = 0;
 
     for (const line of lines) {
-
         const symbols = [];
 
         for (const char of line) {
-
             const img = await loadLetterImage(char);
             if (!img) continue;
 
@@ -188,21 +232,54 @@ generateBtn.addEventListener("click", async () => {
     }
 
     downloadBtn.disabled = false;
-});
+}
 
-/* ========== حفظ PNG (4000×4000) ========== */
+/* ========== حفظ PNG ========== */
+async function saveImage(blob) {
+    const fileName = `mindustry_text_${Date.now()}.png`;
+
+    if (isNative()) {
+        const { Filesystem } = window.Capacitor.Plugins;
+        const base64 = await blobToBase64(blob);
+        const saved = await Filesystem.writeFile({
+            path: `${SAVE_FOLDER}/${fileName}`,
+            data: base64,
+            directory: "DOCUMENTS",
+            recursive: true
+        });
+        alert("Saved to:\n" + saved.uri);
+    } else {
+        downloadBlob(blob, fileName);
+    }
+}
+
 downloadBtn.addEventListener("click", async () => {
     if (!canvas.width) return;
 
-    setBusy(true);
+    const size = getExportSize();
+    setBusy(true, "Rendering...");
+
     try {
-        // نعطي المتصفح فرصة يرسم الأنيميشن قبل العملية الثقيلة
-        await new Promise((r) => setTimeout(r, 50));
-        const blob = await canvasToBlob(makeExportCanvas(EXPORT_SIZE));
-        if (!blob) throw new Error("فشل إنشاء الصورة");
+        await nextFrame();
+        const out = await renderExport(size);
+
+        setBusy(true, "Encoding PNG...");
+        await nextFrame();
+        const blob = await canvasToBlob(out);
+
+        // نحرّر الذاكرة
+        out.width = 0;
+        out.height = 0;
+
+        if (!blob) {
+            throw new Error("This phone cannot make an image that big. Choose a smaller size.");
+        }
+
+        setBusy(true, "Saving...");
+        await nextFrame();
         await saveImage(blob);
     } catch (err) {
-        alert("فشل الحفظ: " + (err.message || err));
+        alert("Failed: " + (err.message || err));
     } finally {
         setBusy(false);
     }
