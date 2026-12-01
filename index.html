@@ -10,6 +10,11 @@
     <link rel="icon" href="icon-192.png">
 </head>
 <body>
+    <div id="loadingOverlay">
+        <div class="spinner"></div>
+        <p>جاري الحفظ...</p>
+    </div>
+
     <h1>Generate your own Mindustry-like text!</h1>
 
     <div class="output-container">
@@ -26,11 +31,8 @@
         </select>
         <button id="generateBtn">Generate</button>
         <button id="tintBtn">Tint</button>
-        <button id="downloadBtn" disabled>Download 4K Image</button>
-        <button id="shareBtn" disabled>Share Image</button>
+        <button id="downloadBtn" disabled>⬇ Save PNG</button>
     </div>
-
-    <div id="shareFallbackArea" style="margin-top: 20px;"></div>
 
     <div id="colorDiv">
         <label><input type="color" id="colorInput" class="colorInput" value="#ffffff">Letters</label>
