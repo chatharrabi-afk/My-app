@@ -143,3 +143,21 @@ canvas.saving {
     0%, 100% { opacity: 1; }
     50% { opacity: 0.4; }
 }
+#qualitySelect {
+    padding: 10px;
+    font-size: 1em;
+    background-color: #2e7dd6;
+    color: #fff;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+}
+
+#customSize {
+    width: 120px;
+    padding: 10px;
+    border-radius: 5px;
+    border: none;
+    background: #1e1e1e;
+    color: #fff;
+}
