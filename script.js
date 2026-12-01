@@ -90,14 +90,12 @@ function getExportSize() {
     return parseInt(qualitySelect.value, 10);
 }
 
-/* ========== الرندر بالقطع ========== */
+/* ========== الرندر بالقطع (خلفية شفافة) ========== */
 async function renderExport(size) {
     const out = document.createElement("canvas");
     out.width = size;
     out.height = size;
     const o = out.getContext("2d");
-    o.fillStyle = "#1e1e1e";
-    o.fillRect(0, 0, size, size);
 
     const fit   = size * 0.9;
     const scale = Math.min(fit / canvas.width, fit / canvas.height);
