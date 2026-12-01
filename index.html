@@ -12,7 +12,8 @@
 <body>
     <div id="loadingOverlay">
         <div class="spinner"></div>
-        <p>جاري الحفظ...</p>
+        <p id="loadingText">Loading...</p>
+        <p id="progressText"></p>
     </div>
 
     <h1>Generate your own Mindustry-like text!</h1>
@@ -31,6 +32,19 @@
         </select>
         <button id="generateBtn">Generate</button>
         <button id="tintBtn">Tint</button>
+
+        <label for="qualitySelect">Quality:</label>
+        <select id="qualitySelect">
+            <option value="500">500 px</option>
+            <option value="1000">1000 px</option>
+            <option value="2000">2000 px</option>
+            <option value="4000" selected>4000 px</option>
+            <option value="8000">8000 px</option>
+            <option value="12000">12000 px</option>
+            <option value="custom">Custom</option>
+        </select>
+        <input type="number" id="customSize" min="500" max="12000" step="100" value="4000" style="display:none">
+
         <button id="downloadBtn" disabled>⬇ Save PNG</button>
     </div>
 
