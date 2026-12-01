@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="eng">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mindustry Text Generator</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <h1>Generate your own Mindustry-like text!</h1>
+
+    <div class="output-container">
+        <canvas id="outputCanvas"></canvas>
+    </div>
+
+    <div class="input-area">
+        <textarea id="textInput" placeholder="Enter your text..." rows="4"></textarea>
+        <label for="alignSelect">Align:</label>
+        <select id="alignSelect">
+            <option value="left">Left</option>
+            <option value="center">Center</option>
+            <option value="right">Right</option>
+        </select>
+        <button id="generateBtn">Generate</button>
+        <button id="tintBtn">Tint</button>
+        <button id="downloadBtn" disabled>Download 4K Image</button>
+        <button id="shareBtn" disabled>Share Image</button>
+    </div>
+
+    <div id="shareFallbackArea" style="margin-top: 20px;"></div>
+
+    <div id="colorDiv">
+        <label><input type="color" id="colorInput" class="colorInput" value="#ffffff">Letters</label>
+        <label><input type="color" id="colorInputNum" class="colorInput" value="#84f490">Numbers</label>
+        <label><input type="color" id="colorInputSym" class="colorInput" value="#ffd380">Symbols</label>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
