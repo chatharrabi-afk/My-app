@@ -1,19 +1,19 @@
 const letterHeight = 76;
 const letterPath = "assets/";
 const EXPORT_SIZE = 4000;
+const SAVE_FOLDER = "Mindustry Logo";
 
-const canvas      = document.getElementById("outputCanvas");
-const ctx         = canvas.getContext("2d");
-const generateBtn = document.getElementById("generateBtn");
-const shareBtn    = document.getElementById("shareBtn");
-const downloadBtn = document.getElementById("downloadBtn");
-const tintBtn     = document.getElementById("tintBtn");
-const textInput   = document.getElementById("textInput");
-const alignSelect = document.getElementById("alignSelect");
+const canvas        = document.getElementById("outputCanvas");
+const ctx           = canvas.getContext("2d");
+const generateBtn   = document.getElementById("generateBtn");
+const downloadBtn   = document.getElementById("downloadBtn");
+const tintBtn       = document.getElementById("tintBtn");
+const textInput     = document.getElementById("textInput");
+const alignSelect   = document.getElementById("alignSelect");
 const colorInput    = document.getElementById("colorInput");
 const colorInputNum = document.getElementById("colorInputNum");
 const colorInputSym = document.getElementById("colorInputSym");
-const fallbackArea  = document.getElementById("shareFallbackArea");
+const loadingOverlay = document.getElementById("loadingOverlay");
 
 let useTint = false;
 
@@ -38,6 +38,11 @@ function blobToBase64(blob) {
 
 function canvasToBlob(c) {
     return new Promise((resolve) => c.toBlob(resolve, "image/png"));
+}
+
+function setBusy(on) {
+    loadingOverlay.classList.toggle("show", on);
+    canvas.classList.toggle("saving", on);
 }
 
 // صورة مربعة 4000×4000 والنص في النص
@@ -67,22 +72,23 @@ function downloadBlob(blob, fileName) {
     setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
-// داخل التطبيق: نكتب الصورة في الكاش ونفتح قائمة الحفظ/المشاركة
-async function shareNativeFile(blob, fileName) {
-    const { Filesystem, Share } = window.Capacitor.Plugins;
-    const data = await blobToBase64(blob);
-    const saved = await Filesystem.writeFile({
-        path: fileName,
-        data: data,
-        directory: "CACHE",
-        recursive: true
-    });
-    await Share.share({
-        title: "Mindustry Text",
-        text: "Mindustry Text",
-        files: [saved.uri],
-        dialogTitle: "احفظ أو شارك الصورة"
-    });
+// داخل التطبيق: نحفظ الصورة PNG في فولدر Mindustry Logo
+async function saveImage(blob) {
+    const fileName = `mindustry_text_${Date.now()}.png`;
+
+    if (isNative()) {
+        const { Filesystem } = window.Capacitor.Plugins;
+        const data = await blobToBase64(blob);
+        const saved = await Filesystem.writeFile({
+            path: `${SAVE_FOLDER}/${fileName}`,
+            data: data,
+            directory: "DOCUMENTS",
+            recursive: true
+        });
+        alert("تم الحفظ في:\n" + saved.uri);
+    } else {
+        downloadBlob(blob, fileName);
+    }
 }
 
 /* ========== التوليد ========== */
@@ -181,49 +187,24 @@ generateBtn.addEventListener("click", async () => {
         y += letterHeight;
     }
 
-    shareBtn.disabled    = false;
     downloadBtn.disabled = false;
-    fallbackArea.innerHTML = "";
 });
 
-/* ========== مشاركة ========== */
-shareBtn.addEventListener("click", async () => {
-    if (!canvas.width || shareBtn.disabled) return;
-    const blob = await canvasToBlob(makeExportCanvas(EXPORT_SIZE));
-    if (!blob) { alert("فشل إنشاء الصورة!"); return; }
-
-    const fileName = "mindustry_text.png";
-    try {
-        if (isNative()) {
-            await shareNativeFile(blob, fileName);
-            return;
-        }
-        const file = new File([blob], fileName, { type: "image/png" });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-            await navigator.share({ files: [file], title: "Mindustry Text" });
-            return;
-        }
-        downloadBlob(blob, fileName);
-    } catch (err) {
-        if (err && err.name !== "AbortError") alert("فشلت المشاركة: " + (err.message || err));
-    }
-});
-
-/* ========== تحميل (4000×4000) ========== */
+/* ========== حفظ PNG (4000×4000) ========== */
 downloadBtn.addEventListener("click", async () => {
-    if (!canvas.width || downloadBtn.disabled) return;
-    const blob = await canvasToBlob(makeExportCanvas(EXPORT_SIZE));
-    if (!blob) { alert("فشل إنشاء الصورة!"); return; }
+    if (!canvas.width) return;
 
-    const fileName = `mindustry_text_${Date.now()}.png`;
+    setBusy(true);
     try {
-        if (isNative()) {
-            await shareNativeFile(blob, fileName);
-        } else {
-            downloadBlob(blob, fileName);
-        }
+        // نعطي المتصفح فرصة يرسم الأنيميشن قبل العملية الثقيلة
+        await new Promise((r) => setTimeout(r, 50));
+        const blob = await canvasToBlob(makeExportCanvas(EXPORT_SIZE));
+        if (!blob) throw new Error("فشل إنشاء الصورة");
+        await saveImage(blob);
     } catch (err) {
-        alert("فشل التحميل: " + (err.message || err));
+        alert("فشل الحفظ: " + (err.message || err));
+    } finally {
+        setBusy(false);
     }
 });
 
